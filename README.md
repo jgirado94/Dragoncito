@@ -4,7 +4,15 @@ Un dragón de bloques que vive en tu escritorio de Windows. Pasea, vuela, hace t
 
 ![Dragoncito](docs/dragoncito.png)
 
-*A tiny blocky desktop pet dragon for Windows that also warns you about high temperatures, RAM and VRAM. The app is in Spanish. No installer, no telemetry, build it yourself in seconds.*
+*A tiny blocky desktop pet dragon for Windows that also warns you about high temperatures, RAM and VRAM. The app is in Spanish. No installer, no telemetry: [download the .exe](https://github.com/jgirado94/Dragoncito/releases/latest/download/Dragoncito.exe) or build it yourself in seconds.*
+
+## Descargar y usar
+
+1. **[Descarga Dragoncito.exe](https://github.com/jgirado94/Dragoncito/releases/latest/download/Dragoncito.exe)**. Es un solo archivo para Windows 10 y 11.
+2. Ábrelo. No hay que instalar nada.
+3. Haz clic derecho en el dragón para ver todo lo que puede hacer.
+
+El programa no está firmado, así que es normal que Windows muestre un aviso al abrirlo. No desactives ninguna protección. Puedes comparar su SHA256 con el que aparece en la [página de descarga](https://github.com/jgirado94/Dragoncito/releases/latest), leer el código o, si lo prefieres, compilar tu propio `.exe`.
 
 ## Qué hace
 
@@ -26,11 +34,9 @@ No hace falta instalar nada: usa el compilador de C# que ya trae Windows.
 .\compilar.ps1
 ```
 
-3. Abre `Dragoncito.exe`, que aparece en la misma carpeta. Déjalo junto a la carpeta `sonidos`.
+3. Abre `Dragoncito.exe`, que aparece en la misma carpeta.
 
 Si PowerShell no te deja ejecutar el script, puedes leerlo antes: es una única llamada a `csc.exe`.
-
-El programa no está firmado, así que Windows puede mostrar un aviso. No desactives ninguna protección: si prefieres no fiarte de un `.exe` ajeno, compila el tuyo.
 
 ## Qué toca en tu PC
 
@@ -55,7 +61,7 @@ Si usas otro puerto, añade `puerto=NUMERO` a `ajustes.ini`.
 
 ## Desinstalar
 
-Desmarca «Abrir al iniciar Windows», elige **Salir** y borra la carpeta del programa y `%APPDATA%\DragoncitoBloques`.
+Desmarca «Abrir al iniciar Windows», elige **Salir** y borra `Dragoncito.exe` y la carpeta `%APPDATA%\DragoncitoBloques`.
 
 ## Cómo está hecho
 

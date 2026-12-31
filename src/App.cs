@@ -105,12 +105,14 @@ namespace Dragoncito
         public void Set(string k, int v) { D[k] = v.ToString(CultureInfo.InvariantCulture); try { Directory.CreateDirectory(Dir); List<string> l = new List<string>(); foreach (KeyValuePair<string, string> p in D) l.Add(p.Key + "=" + p.Value); File.WriteAllLines(F, l.ToArray()); } catch { } }
     }
 
-    // Audios WAV de la carpeta "sonidos". Si falta alguno, sencillamente no suena
+    // Los audios van dentro del .exe. Si hay una carpeta "sonidos" al lado, sus WAV los sustituyen
     class Sounds
     {
         readonly Dictionary<string, System.Media.SoundPlayer> all = new Dictionary<string, System.Media.SoundPlayer>(); System.Media.SoundPlayer cur;
         public Sounds()
         {
+            System.Reflection.Assembly me = typeof(Sounds).Assembly;
+            foreach (string f in me.GetManifestResourceNames()) if (f.EndsWith(".wav")) try { System.Media.SoundPlayer p = new System.Media.SoundPlayer(me.GetManifestResourceStream(f)); p.Load(); all[Path.GetFileNameWithoutExtension(f)] = p; } catch { }
             try { foreach (string f in Directory.GetFiles(Path.Combine(Application.StartupPath, "sonidos"), "*.wav")) try { System.Media.SoundPlayer p = new System.Media.SoundPlayer(f); p.Load(); all[Path.GetFileNameWithoutExtension(f)] = p; } catch { } } catch { }
         }
         public void Play(string n) { System.Media.SoundPlayer p; if (all.TryGetValue(n, out p)) try { cur = p; p.Play(); } catch { } }
