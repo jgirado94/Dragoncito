@@ -142,11 +142,11 @@ namespace Dragoncito
         }
 
         // ---- Mareo: muchas vueltas seguidas con el ratón ----
-        const float DizzyAt = 19;    // radianes: unas tres vueltas
+        const float DizzyAt = 28;    // radianes: casi cinco vueltas
         float whirl, whirlX, whirlY, whirlA; bool whirlOn, sick; public bool Sick { get { return sick || State == St.Dizzy; } }
         void Whirl(float x, float y, float dt)
         {
-            whirl *= (float)Math.Exp(-dt * .12f); if (!whirlOn) { whirlOn = true; whirlX = x; whirlY = y; whirlA = -99; return; }
+            whirl *= (float)Math.Exp(-dt * .08f); if (!whirlOn) { whirlOn = true; whirlX = x; whirlY = y; whirlA = -99; return; }
             float dx = x - whirlX, dy = y - whirlY; if (dx * dx + dy * dy < 25 * S * S) return;    // sólo cuenta tramos con recorrido
             float a = (float)Math.Atan2(dy, dx); if (whirlA > -90) { float q = a - whirlA; q -= (float)(2 * Math.PI * Math.Round(q / (2 * Math.PI))); if (Math.Abs(q) < 2.2f) whirl += q; }    // ir y volver no marea
             whirlA = a; whirlX = x; whirlY = y; if (Math.Abs(whirl) > DizzyAt) sick = true;
