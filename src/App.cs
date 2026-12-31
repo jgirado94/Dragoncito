@@ -16,7 +16,7 @@ using Microsoft.Win32;
 
 [assembly: System.Reflection.AssemblyTitle("Dragoncito")]
 [assembly: System.Reflection.AssemblyProduct("Dragoncito")]
-[assembly: System.Reflection.AssemblyVersion("2.6.0.0")]
+[assembly: System.Reflection.AssemblyVersion("2.7.0.0")]
 
 namespace Dragoncito
 {
@@ -219,7 +219,7 @@ namespace Dragoncito
         void Tick()
         {
             double now = clock.Elapsed.TotalSeconds; if (quitAt > 0 && now > quitAt) { Close(); return; }
-            bool fast = dragging || !d.OnGround || d.State == St.Land || d.State == St.Walk || d.State == St.Fire || d.State == St.Happy || d.State == St.Shake || d.State == St.Alert || d.State == St.Eat || d.Reborn || d.FoodOut;
+            bool fast = dragging || !d.OnGround || d.State == St.Land || d.State == St.Walk || d.State == St.Fire || d.State == St.Happy || d.State == St.Shake || d.State == St.Alert || d.State == St.Eat || d.Reborn || d.FoodOut || d.Sick;
             if (now - lastDraw < (fast ? .012 : d.State == St.Sleep && d.T > 2 ? .06 : .028)) return;
             float dt = (float)(now - last); last = now; lastDraw = now;
             Point m = Cursor.Position; d.LookX = m.X; d.LookY = m.Y; float mx = m.X - d.X, my = m.Y - d.Y; d.HasLook = mx * mx + my * my < 150f * 150f * r.Scale * r.Scale / 9;

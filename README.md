@@ -18,6 +18,8 @@ El programa no está firmado, así que es normal que Windows muestre un aviso al
 
 - **Vuela y hace trucos:** rizo, tonel, torbellino de fuego, picado y pasada de fuego.
 - **Come:** si le das de comer mientras vuela, la comida cae y él la caza en el aire.
+- **Se marea** si lo agarras y le das muchas vueltas con el ratón.
+- **Lánzalo:** si lo sueltas con impulso, da una voltereta y sale volando.
 - **Te avisa** cuando el procesador, la memoria, el disco, las temperaturas o la memoria gráfica (VRAM) pasan del límite que elijas.
 - **No molesta:** se aparta o se esconde cuando hay un juego o algo a pantalla completa.
 - **Ocho colores y cuatro tamaños**, y sonidos que se pueden apagar.

@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 namespace Dragoncito
 {
-    public enum St { Idle, Sit, Walk, Takeoff, Fly, Land, Sleep, Eat, Fire, Stretch, Shake, Happy, Alert, Drag, Fall, Dying, Gone, Egg, Hatch }
+    public enum St { Idle, Sit, Walk, Takeoff, Fly, Land, Sleep, Eat, Fire, Stretch, Shake, Happy, Alert, Drag, Fall, Dizzy, Dying, Gone, Egg, Hatch }
 
     public struct Area { public int L, T, R, B; public Area(int l, int t, int r, int b) { L = l; T = t; R = r; B = b; } }
 
@@ -35,10 +35,11 @@ namespace Dragoncito
             EatCues = { new Cue(.80f, "comer1"), new Cue(1.24f, "comer2"), new Cue(1.70f, "comer3"), new Cue(2.01f, "comer1"), new Cue(2.44f, "comer2"), new Cue(2.76f, "eructo") },    // la boca se cierra cada 0,4 s
             DieCues = { new Cue(1.09f, "muerte") },    // el segundo rugido (3,61 s) coincide con la explosión (4,7 s)
             EggCues = { new Cue(3.98f, "huevo1"), new Cue(6.46f, "huevo2"), new Cue(8.58f, "huevo3") },    // una por grieta
+            DizzyCues = { new Cue(3.0f, "eructo") },    // no puede más
             HatchCues = { new Cue(0, "romper"), new Cue(1.3f, "nacer") };
         void PlayCues()
         {
-            float t = State == St.Fly ? airEat : T; Cue[] q = EatT >= 0 ? EatCues : State == St.Dying ? DieCues : State == St.Egg ? EggCues : State == St.Hatch ? HatchCues : None;
+            float t = State == St.Fly ? airEat : T; Cue[] q = EatT >= 0 ? EatCues : State == St.Dying ? DieCues : State == St.Dizzy ? DizzyCues : State == St.Egg ? EggCues : State == St.Hatch ? HatchCues : None;
             while (cue < q.Length && t >= q[cue].At) { if (Sound != null) Sound(q[cue].Name); cue++; }
         }
         public bool Reborn { get { return State >= St.Dying; } }
@@ -56,7 +57,7 @@ namespace Dragoncito
 
         public void Go(St s, float d, float bl)
         {
-            from.Copy(P); blend = 0; blendDur = bl; State = s; T = 0; dur = d; emit = 0; cue = 0; Trick = -1; airEat = -1; if (s != St.Fly) landing = false;
+            from.Copy(P); blend = 0; blendDur = bl; State = s; T = 0; dur = d; emit = 0; cue = 0; Trick = -1; airEat = tumble = -1; if (s != St.Fly) landing = false;
         }
         public void Go(St s, float d) { Go(s, d, .28f); }
         public bool OnGround { get { return State != St.Fly && State != St.Drag && State != St.Fall && State != St.Takeoff; } }
@@ -94,7 +95,7 @@ namespace Dragoncito
         }
         void Settle(float dt)
         {   // si algo corta el truco, se endereza sin dar un salto
-            if (Trick >= 0) return; float e = (float)Math.Exp(-dt * 11); spin = Wrap(spin) * e; barrel = Wrap(barrel) * e; turn = Wrap(turn) * e;
+            if (Trick >= 0 || tumble >= 0) return; float e = (float)Math.Exp(-dt * 11); spin = Wrap(spin) * e; barrel = Wrap(barrel) * e; turn = Wrap(turn) * e;
         }
         static float Wrap(float a) { return a - 360 * (float)Math.Round(a / 360); }
         bool Flaming { get { return State == St.Fly && (Trick == Strafe && TrickT > .3f && TrickT < 1.65f || Trick == Twirl && TrickT > .3f && TrickT < 1.6f || Trick == Dive && TrickT > 1.0f && TrickT < 1.75f || Trick == Loop && TrickT > .25f && TrickT < 1.05f && loopFire); } }
@@ -140,6 +141,35 @@ namespace Dragoncito
             airEat = -1; dur = T + Rnd(3, 6); nextTrick = time + .5f; airTargetX = X; airTargetY = Y; if (pend >= 0) { int f = pend; pend = -1; Toss(f); }
         }
 
+        // ---- Mareo: muchas vueltas seguidas con el ratón ----
+        const float DizzyAt = 19;    // radianes: unas tres vueltas
+        float whirl, whirlX, whirlY, whirlA; bool whirlOn, sick; public bool Sick { get { return sick || State == St.Dizzy; } }
+        void Whirl(float x, float y, float dt)
+        {
+            whirl *= (float)Math.Exp(-dt * .12f); if (!whirlOn) { whirlOn = true; whirlX = x; whirlY = y; whirlA = -99; return; }
+            float dx = x - whirlX, dy = y - whirlY; if (dx * dx + dy * dy < 25 * S * S) return;    // sólo cuenta tramos con recorrido
+            float a = (float)Math.Atan2(dy, dx); if (whirlA > -90) { float q = a - whirlA; q -= (float)(2 * Math.PI * Math.Round(q / (2 * Math.PI))); if (Math.Abs(q) < 2.2f) whirl += q; }    // ir y volver no marea
+            whirlA = a; whirlX = x; whirlY = y; if (Math.Abs(whirl) > DizzyAt) sick = true;
+        }
+        float Woozy { get { return Sick ? 1 : State == St.Drag ? Clamp((Math.Abs(whirl) - DizzyAt * .5f) / (DizzyAt * .5f), 0, 1) : 0; } }
+
+        // ---- Lanzarlo: conserva el impulso, da una voltereta y sale volando ----
+        float tumble = -1, tumbleDir;
+        bool Throw()
+        {
+            float v = (float)Math.Sqrt(VX * VX + VY * VY); if (sick || v < Math.Max(350, 90 * S)) return false;
+            int to = Nearest(X + VX * .35f, Y + VY * .35f - 10); destHome = Busy.Contains(to) ? Home : to; WantSleep = false; Area a = Areas[destHome];
+            if (Math.Abs(VX) > 20) face = VX > 0 ? 1 : -1; destX = airTargetX = Clamp(X + VX * .8f, a.L + Margin, a.R - Margin); airTargetY = Clamp(Y + VY * .5f, a.T + (a.B - a.T) * .25f, a.T + (a.B - a.T) * .7f);
+            Go(St.Fly, Rnd(7, 12), .2f); tumble = 0; tumbleDir = VY < 60 ? 1 : -1; nextTrick = time + Rnd(1.6f, 2.6f); if (pend >= 0) { int f = pend; pend = -1; Toss(f); } return true;
+        }
+        void Tumble(float dt)
+        {
+            tumble += dt; float q = Clamp(tumble / .75f, 0, 1), e = (float)Math.Exp(-dt * 1.5f); spin = tumbleDir * 360 * Smooth(q); VX *= e; VY *= e; X += VX * dt; Y += VY * dt; flap += dt * (6 + 16 * q);
+            Area a = Areas[Home], b = Areas[destHome]; float l = Math.Min(a.L, b.L) + 14 * S, r = Math.Max(a.R, b.R) - 14 * S, t = b.T + 40 * S, f = b.B - 3 * S;
+            if (X < l) { X = l; VX = Math.Abs(VX) * .5f; face = 1; } if (X > r) { X = r; VX = -Math.Abs(VX) * .5f; face = -1; } if (Y < t) { Y = t; VY = Math.Abs(VY) * .3f; } if (Y > f) { Y = f; VY = -Math.Abs(VY) * .5f - 30 * S; }    // rebota en los bordes
+            if (q >= 1) { tumble = -1; spin = 0; }
+        }
+
         // ---- Órdenes ----
         public int Pick() { return rnd.NextDouble() < HeadChance ? Food.Head : rnd.Next(Food.Normal); }
         public void Feed() { Feed(Pick()); }
@@ -150,9 +180,9 @@ namespace Dragoncito
         public void Sleep(bool on) { WantSleep = on; if (Reborn) return; if (on) { FoodOut = false; wantTrick = -1; } if (on && State == St.Fly) StartLanding(); else if (on && OnGround) Go(St.Sleep, 1e9f, .8f); else if (!on && State == St.Sleep) Go(St.Stretch, 2.2f, .5f); }
         public void Alarm(float secs) { alertFor = secs; if (Reborn) return; if (OnGround) Go(St.Alert, secs, .15f); else if (State == St.Fly && !Busy.Contains(Nearest(X, Y - 10))) StartLanding(); }
         public void Calm() { alertFor = 0; if (State == St.Alert) Go(St.Idle, 2); }
-        public void Grab() { if (Reborn) return; Go(St.Drag, 1e9f, .15f); VX = VY = 0; }
-        public void DragTo(float x, float y, float dt) { if (dt > 0) { VX = VX * .7f + (x - X) / dt * .3f; VY = VY * .7f + (y - Y) / dt * .3f; } X = x; Y = y; }
-        public void Drop() { VX = Clamp(VX, -1500, 1500); VY = Clamp(VY, -1500, 1500); Home = Nearest(X, Y - 10); Go(St.Fall, 1e9f, .2f); }
+        public void Grab() { if (Reborn) return; Go(St.Drag, 1e9f, .15f); VX = VY = whirl = 0; whirlOn = sick = false; }
+        public void DragTo(float x, float y, float dt) { if (dt > 0) { VX = VX * .7f + (x - X) / dt * .3f; VY = VY * .7f + (y - Y) / dt * .3f; } X = x; Y = y; if (State == St.Drag) Whirl(x, y, dt); }
+        public void Drop() { VX = Clamp(VX, -1500, 1500); VY = Clamp(VY, -1500, 1500); Home = Nearest(X, Y - 10); if (Throw()) return; Go(St.Fall, 1e9f, .2f); }
         public void FlyTo(int area) { if (Reborn || area < 0 || area >= Areas.Count) return; destHome = area; landing = false; Area a = Areas[area]; destX = Rnd(a.L + Margin, a.R - Margin); if (OnGround) Go(St.Takeoff, .42f, .12f); else if (State == St.Fly) StartAir(); }
         // Otra zona sin juego, o -1
         public int Free(bool other) { List<int> l = new List<int>(); for (int i = 0; i < Areas.Count; i++) if (!Busy.Contains(i) && !(other && i == Home)) l.Add(i); return l.Count == 0 ? -1 : l[rnd.Next(l.Count)]; }
@@ -192,6 +222,8 @@ namespace Dragoncito
             if (State == St.Gone) { mark = 0; egx = Yaw = 35; Go(St.Egg, 10); return; }
             if (State == St.Egg) { born = time; mark = 0; face = 1; pend = -1; glint = 0; nextMeal = time + Rnd(90, 240); Go(St.Hatch, 2.8f, .01f); return; }
             if (State == St.Hatch) { born = time; Hearts(5); Go(St.Happy, 1.7f, .12f); return; }
+            if (sick) { sick = false; whirl = 0; Go(St.Dizzy, 6, .25f); return; }
+            if (State == St.Dizzy) { Go(St.Shake, 1.1f, .15f); return; }    // se sacude y como nuevo
             if (alertFor > 0) { Go(St.Alert, alertFor, .15f); return; }
             if (FoodOut && !WantSleep) { FlyTo(foodArea); return; }    // la comida sigue ahí: va a por ella
             if (pend >= 0) { int f = pend; pend = -1; Eat(f); return; }
@@ -219,7 +251,7 @@ namespace Dragoncito
             float ty = (State == St.Sit || State == St.Eat || State == St.Alert) ? 52 : (State == St.Fly ? 24 : 35); if (face < 0) ty = 180 - ty;
             Yaw += (ty - Yaw) * (1 - (float)Math.Exp(-dt * 7));
             blinkIn -= dt; if (blinkIn < 0) blinkIn = rnd.NextDouble() < .2 ? .28f : Rnd(1.8f, 5);
-            float te = State == St.Sleep || State == St.Stretch && T > .4f && T < 1.6f || State == St.Happy ? 0 : blinkIn < .13f ? 0 : 1;
+            float te = State == St.Sleep || State == St.Stretch && T > .4f && T < 1.6f || State == St.Happy ? 0 : Woozy > .6f ? .6f : blinkIn < .13f ? 0 : 1;
             eyes += (te - eyes) * (1 - (float)Math.Exp(-dt * 30));
             goal = Make(); blend = Math.Min(1, blend + dt / blendDur); P.Blend(from, goal, Smooth(blend));
             Emit(dt);
@@ -243,6 +275,7 @@ namespace Dragoncito
             else if (State == St.Takeoff) { if (T >= dur) { VY = -95 * k; VX = face * 20 * k; Dust(8); StartAir(); } }
             else if (State == St.Fly)
             {
+                if (tumble >= 0) { Tumble(dt); return; }
                 if (airEat >= 0) { EatFlying(dt); return; }
                 if (MoveTrick(dt)) return;
                 if (Hunting) { Hunt(dt); return; }
@@ -262,7 +295,7 @@ namespace Dragoncito
                 if (!landing && dist < 14 * k && wantTrick < 0) { Area a = Areas[destHome]; airTargetX = Rnd(a.L + Margin, a.R - Margin); airTargetY = Rnd(a.T + (a.B - a.T) * .3f, a.B - 40 * k); }
                 float s = 1 - (float)Math.Exp(-dt * 2.6f);
                 VX += (dx / dist * sp - VX) * s; VY += (dy / dist * sp - VY) * s;
-                X += VX * dt; Y += VY * dt; if (Math.Abs(VX) > 9 * k) face = VX > 0 ? 1 : -1;
+                X += VX * dt; Y += VY * dt; X = Clamp(X, Math.Min(A.L, Areas[destHome].L) + 10 * k, Math.Max(A.R, Areas[destHome].R) - 10 * k); if (Math.Abs(VX) > 9 * k) face = VX > 0 ? 1 : -1;
                 float effort = Clamp(1 - VY / (90 * k), .55f, 1.5f);
                 flap += dt * 11 * effort;
                 if (landing && Y >= A.B - 1) { Y = A.B; Touch(); }
@@ -278,7 +311,7 @@ namespace Dragoncito
             {
                 swingV += (-swing * 60 - swingV * 5 - Clamp(VX, -1200, 1200) * .5f) * dt; swing = Clamp(swing + swingV * dt, -50, 50); VX *= (float)Math.Exp(-dt * 8); VY *= (float)Math.Exp(-dt * 8); flap += dt * 20;
             }
-            else { if (State != St.Dying && !(State == St.Gone && T < 6)) Y = A.B; if (T >= dur) Next(); }    // si murió en el aire, el huevo aparece en el suelo
+            else { if (State == St.Dizzy) X = Clamp(X + Sin(T * 1.9) * 10 * S * dt * (T < 5.2f ? 1 : 0), A.L + Margin, A.R - Margin); if (State != St.Dying && !(State == St.Gone && T < 6)) Y = A.B; if (T >= dur) Next(); }    // si murió en el aire, el huevo aparece en el suelo
         }
         void Touch() { VX = VY = 0; swing = swingV = 0; Dust(12); Go(St.Land, .5f, .08f); }
 
@@ -399,6 +432,14 @@ namespace Dragoncito
                         float roar = Smooth(Sin(t * 3.2) * 1.6f), st = Math.Max(0, Sin(t * 6.4)); p[Pose.Pitch] = 9 + 5 * roar; p[Pose.NeckP] = 56 - 20 * roar; p[Pose.HeadP] = 12 * roar - 3; p[Pose.Jaw] = 38 * roar; p[Pose.HeadR] = Sin(t * 40) * 3 * roar;
                         p[Pose.WingUp] = 34 + Sin(t * 13) * 11; p[Pose.WingOut] = 4 + Sin(t * 13 - .9) * 16; p[Pose.WingSweep] = 12; p[Pose.TailP] = 26; p[Pose.TailY2] = Sin(t * 13) * 26; p[Pose.Hip] = 36 * st; p[Pose.Knee] = -40 * st; break;
                     }
+                case St.Dizzy:
+                    {
+                        float e = Smooth(t / .4f) * (1 - Smooth((t - 5.3f) / .6f)), g = Smooth((t - 2.5f) / .35f) * (1 - Smooth((t - 3.0f) / .15f)), b = Smooth((t - 3.0f) / .12f) * (1 - Smooth((t - 3.6f) / .3f)); e *= 1 - .6f * Math.Max(g, b);
+                        p[Pose.Roll] = Sin(t * 3.1) * 13 * e; p[Pose.Pitch] = Sin(t * 2.3 + 1) * 6 * e + 6 * g - 9 * b; p[Pose.BodyY] = -1.4f * e - 1.2f * b; p[Pose.Squash] = 1 - .1f * g + .05f * b;
+                        p[Pose.HeadR] = Sin(t * 4.2) * 20 * e; p[Pose.HeadY] = Sin(t * 4.2 + 1.57) * 24 * e; p[Pose.HeadP] = Sin(t * 4.2) * 12 * e + 16 * g - 14 * b; p[Pose.NeckP] = 44 + 14 * g - 34 * b; p[Pose.Jaw] = 9 * e + 40 * b;
+                        for (int k = 0; k < 4; k++) { p[Pose.Hip + k] = (k < 2 ? 10 : -10) * e + Sin(t * 3.1 + k * 1.7) * 11 * e; p[Pose.Knee + k] = -8 * e - Math.Max(0, Sin(t * 3.1 + k * 1.7)) * 14 * e; }
+                        p[Pose.WingUp] = Lerp(p[Pose.WingUp], 22 + Sin(t * 3.1) * 12, e); p[Pose.WingOut] = Lerp(p[Pose.WingOut], -72, e); p[Pose.WingAsym] = Sin(t * 3.1) * 9 * e; p[Pose.TailP] = 14 - 30 * e; p[Pose.TailY2] = Sin(t * 2.2) * 26 * e; break;
+                    }
                 case St.Dying:
                     {
                         float c = 1 - Smooth((t - .7f) / .5f), j = Smooth((t - .9f) / 2.6f), sh = Sin(t * 46) * (1 + 3 * j);
@@ -412,6 +453,7 @@ namespace Dragoncito
                         p[Pose.WingOut] = -118 + 80 * o + Sin(t * 34) * 22 * o; p[Pose.WingUp] = 52 + Sin(t * 34) * 14 * o; break;
                     }
                 case St.Drag:
+                    p[Pose.HeadR] = Sin(time * 7) * 26 * Woozy; p[Pose.HeadY] = Sin(time * 7 + 1.57) * 22 * Woozy;
                     p[Pose.Pitch] = 16 + Clamp(swing * face, -40, 40); p[Pose.BodyY] = 3; for (int k = 0; k < 4; k++) { p[Pose.Hip + k] = Sin(time * 11 + k * 1.6) * 24 - swing * face * .5f; p[Pose.Knee + k] = -14 + Sin(time * 11 + k * 1.6 - 1) * 20; }
                     p[Pose.WingUp] = 34 + Sin(flap) * 28; p[Pose.WingOut] = -30 + Sin(flap - 1) * 34; p[Pose.WingSweep] = 18; p[Pose.Jaw] = 14; p[Pose.TailP] = 34; p[Pose.TailCurl] = 9; p[Pose.HeadP] = 8; break;
                 case St.Fall:
@@ -450,6 +492,15 @@ namespace Dragoncito
             else { if (mark == 0) { mark = 1; Burst(34, 60, Shard, Fy - 12 * S); } if (mark == 1 && T > 1.3f) { mark = 2; Burst(24, 46, Shard, Fy - 5 * S); Dust(8); } }
         }
         int Stage { get { return T < 4 ? 0 : T < 6.5f ? 1 : T < 8.6f ? 2 : 3; } }
+        static readonly int[] Queasy = { 0xb6e24a, 0x8fc63a, 0xdcf58a, 0x6fa62e };
+        static readonly string[] Star = { "..y..", ".ywy.", "ywwwy", ".ywy.", "..y.." };
+        static readonly string[] Spiral = { "kkkkk", "wwwwk", "kkkwk", "kwwwk", "kkkkk" };
+        void Giddy(float w)
+        {   // ojos en espiral y estrellas dando vueltas a la cabeza
+            int turns = (int)(time * 7) % 4; string[] s = new string[5]; for (int j = 0; j < 5; j++) { char[] c = new char[5]; for (int i = 0; i < 5; i++) c[i] = turns == 0 ? Spiral[j][i] : turns == 1 ? Spiral[4 - i][j] : turns == 2 ? Spiral[4 - j][4 - i] : Spiral[i][4 - j]; s[j] = new string(c); }
+            if (w > .6f) for (int k = 0; k < 2; k++) if (R.EyeOn[k]) R.Sprite(s, "kw", new[] { 0x14141c, 0xffffff }, R.EyeX[k], R.EyeY[k], S * .72f * R.Size, 255);
+            for (int k = 0; k < 4; k++) { double a = time * 5 + k * Math.PI / 2; float z = Sin(a); R.Sprite(Star, "yw", new[] { 0xffc928, 0xfff6c0 }, R.HeadX + (float)Math.Cos(a) * 13 * S * R.Size, R.HeadY + (1 + z * 3.4f) * S * R.Size, S * (.62f + .16f * z) * (.5f + .5f * R.Size), (int)((z < 0 ? 170 : 255) * w)); }
+        }
         static readonly int[] FireCols = { 0xfff6c0, 0xffd23a, 0xff9a1f, 0xf0541a };
         void Emit(float dt)
         {
@@ -463,6 +514,8 @@ namespace Dragoncito
                 while (emit > .009f) { emit -= .009f; float v = Rnd(42, 68) * S; Add(2, R.MouthX, R.MouthY, fx * v + Rnd(-6, 6) * S, fy * v + Rnd(-6, 6) * S, -18 * S, Rnd(.28f, .55f), Rnd(1.6f, 3.2f) * S, 0); }
             }
             else if (State == St.Alert && emit > .07f) { emit = 0; Add(4, R.MouthX + Rnd(-2, 2) * S, R.MouthY - 3 * S, dir * Rnd(4, 14) * S, Rnd(-15, -8) * S, 0, .8f, Rnd(1.2f, 2.4f) * S, 0); }
+            else if (State == St.Dizzy && T > 3.05f && T < 3.55f && emit > .03f) { emit = 0; for (int i = 0; i < 2; i++) Add(0, R.MouthX + Rnd(-1, 1) * S, R.MouthY, dir * Rnd(8, 30) * S, dz * 20 * S + Rnd(-10, 4) * S, 75 * S, .75f, Rnd(1.1f, 2.4f) * S, Queasy[rnd.Next(4)]); }
+            else if (State == St.Dizzy && T < 2.6f && emit > .4f) { emit = 0; Add(0, R.MouthX + Rnd(-3, 3) * S, R.MouthY - 3 * S, Rnd(-4, 4) * S, -10 * S, 0, .8f, Rnd(1, 1.8f) * S, Queasy[rnd.Next(4)]); }
             else if (State == St.Walk && emit > .43f) { emit = 0; Add(0, Fx - dir * 8 * S, Fy, -dir * 7 * S, -6 * S, 14 * S, .4f, 1.3f * S, 0xb5ad9e); }
             else if (emit > 5) emit = 0;
         fin: if (!Flaming) flame = false;
@@ -482,6 +535,7 @@ namespace Dragoncito
             R.Spin = spin; R.Barrel = barrel; R.Turn = turn; R.Lift = R.Dissolve = R.TintA = 0; R.Shadow = 1; R.Shell = 0;
             if (glint > 0) { R.Tint = 0xb050ff; R.TintA = Math.Min(1, glint) * (.16f + .16f * Sin(time * 5)); }
             if (State == St.Fly) R.Lift = 11 * Math.Min(1, 1.4f * Math.Abs(Sin(spin * Math.PI / 360))) + 7 * Math.Abs(Sin(barrel * Math.PI / 360));    // sitio para la cola y las alas al girar
+            float wz = Reborn ? 0 : State == St.Dizzy ? 1 - Smooth((T - 5.2f) / .6f) : Woozy; if (wz > 0) { R.Tint = 0xa6d63c; R.TintA = .34f * wz * (State == St.Dizzy ? 1 - Smooth((T - 3.4f) / 1.8f) : 1); }    // se pone verde
             float e = EatT; bool bite = e >= 0 && e < 2.5f; float drop = State == St.Eat ? (1 - Smooth(T / .3f)) * 14 : 0;
             R.HeadEat = bite && Meal == Food.Head ? (e < .5f ? 0 : Math.Min(7, 1 + (int)((e - .5f) / .29f))) : -1; R.HeadDrop = drop; R.HeadSide = face;
             if (State == St.Dying && T < 4.75f)
@@ -521,6 +575,7 @@ namespace Dragoncito
                 else if (p.Kind == 5) { float q = .5f + .5f * Sin(p.Age * 9 + p.Size * 40); R.Sprite(Orb, "kgyw", new[] { 0x2c6a12, q > .5f ? 0x86dc28 : 0xb6ea30, q > .5f ? 0xd8ff5a : 0xf4ff8a, 0xffffff }, p.X, p.Y, p.Size, al); }
                 else { int g = (int)(110 - 60 * a); R.Rect(p.X - p.Size / 2, p.Y - p.Size / 2, p.Size, p.Size, al * 2 / 3, g << 16 | g << 8 | g); }
             }
+            if (wz > 0) Giddy(wz);
             if (State == St.Alert && T % .7f < .5f) R.Sprite(Bang, "kr", new[] { 0x30060a, 0xff3a2a }, R.HeadX, R.HeadY - 7 * S, S * 1.2f, 255);
         }
     }

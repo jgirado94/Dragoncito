@@ -104,6 +104,7 @@ namespace Dragoncito
         int bw, bh; int[] col; float[] dep;
         int[] pal = new int[C.Count * 4];
         public float Spin, Barrel, Turn;        // acrobacias, en grados: rizo, tonel y giro sobre sí mismo
+        public float[] EyeX = new float[2], EyeY = new float[2]; public bool[] EyeOn = new bool[2];    // ojo del lado visible y el del frente
         public float MouthX, MouthY, HeadX, HeadY;  // en píxeles del lienzo
         int minX, minY, maxX, maxY;
         static readonly float CP = (float)Math.Cos(20 * Math.PI / 180), SP = (float)Math.Sin(20 * Math.PI / 180);
@@ -262,6 +263,7 @@ namespace Dragoncito
             Box(hd, head); Box(hd, snout);
             Box(hd.T(3.2f, -1, 0).RZ(-p[Pose.Jaw]), jaw);
             Mat m = hd.T(8.5f, -2, 0); Project(m, out MouthX, out MouthY); Project(hd.T(0, 9, 0), out HeadX, out HeadY);
+            int es = hd.i * CP + hd.f * SP > 0 ? 1 : -1; Project(hd.T(3.4f, 3.5f, 4.6f * es), out EyeX[0], out EyeY[0]); EyeOn[0] = Math.Abs(hd.i * CP + hd.f * SP) > .3f; Project(hd.T(5.1f, 3.5f, -3 * es), out EyeX[1], out EyeY[1]); EyeOn[1] = hd.g * CP + hd.d * SP > .3f;
             Box(hd.T(0, 6, 0), spikeS);
             for (int s = -1; s <= 1; s += 2)
             {
