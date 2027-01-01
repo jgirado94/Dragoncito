@@ -25,7 +25,8 @@ namespace Dragoncito
         public bool Step(Readings r, float dt)
         {
             float v = Get(r); if (quiet > 0) quiet -= dt;
-            if (v >= Limit) over += dt; else { over = 0; if (v < Limit - Clear) Active = false; }
+            // Una bajada breve resta tiempo en vez de poner la cuenta a cero; sin dato (-1) sí la borra
+            if (v >= Limit) over = Math.Min(over + dt, Secs); else { over = v < 0 ? 0 : Math.Max(over - dt * 2, 0); if (v < Limit - Clear) Active = false; }
             if (over >= Secs && quiet <= 0) { Active = true; quiet = Repeat; return true; }
             return false;
         }

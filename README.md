@@ -21,6 +21,7 @@ El programa no está firmado, así que es normal que Windows muestre un aviso al
 - **Se marea** si lo agarras y le das muchas vueltas con el ratón.
 - **Lánzalo:** si lo sueltas con impulso, da una voltereta y sale volando.
 - **Te avisa** cuando el procesador, la memoria, el disco, las temperaturas o la memoria gráfica (VRAM) pasan del límite que elijas.
+- **Te saluda y charla contigo:** da los buenos días, tardes o noches y de vez en cuando pregunta cómo vas. Haz clic en él para responder, o apágalo en el menú.
 - **No molesta:** se aparta o se esconde cuando hay un juego o algo a pantalla completa.
 - **Ocho colores y cuatro tamaños**, y sonidos que se pueden apagar.
 - Guarda un secreto en el menú de comida. Prueba a abrirlo con **Mayús** pulsada.
