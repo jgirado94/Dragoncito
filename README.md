@@ -26,6 +26,25 @@ El programa no está firmado, así que es normal que Windows muestre un aviso al
 - **Ocho colores y cuatro tamaños**, y sonidos que se pueden apagar.
 - Guarda un secreto en el menú de comida. Prueba a abrirlo con **Mayús** pulsada.
 
+## Pon tus propios sonidos
+
+Puedes cambiar cualquier sonido sin tocar el programa:
+
+1. Crea una carpeta llamada `sonidos` al lado de `Dragoncito.exe`.
+2. Mete en ella tus archivos **WAV** con estos nombres. Basta con los que quieras cambiar; los demás siguen igual.
+3. Cierra el dragón desde su menú y vuelve a abrirlo.
+
+| Archivo | Cuándo suena |
+|---|---|
+| `comer1.wav`, `comer2.wav`, `comer3.wav` | Cada mordisco |
+| `eructo.wav` | Al terminar de comer |
+| `vomito.wav` | Cuando se marea demasiado |
+| `muerte.wav` | Al morir (es parte del secreto) |
+| `huevo1.wav`, `huevo2.wav`, `huevo3.wav` | Cada grieta del huevo |
+| `romper.wav`, `nacer.wav` | Al romperse el huevo y al nacer |
+
+Tienen que ser WAV normales (PCM); los MP3 y OGG no funcionan si no los conviertes antes. Para volver a los originales, borra la carpeta. Puedes usar en tu PC los sonidos que tengas, pero no compartas los que no sean tuyos o no tengan una licencia libre.
+
 ## Compilarlo tú mismo
 
 No hace falta instalar nada: usa el compilador de C# que ya trae Windows.
@@ -68,7 +87,7 @@ Desmarca «Abrir al iniciar Windows», elige **Salir** y borra `Dragoncito.exe` 
 
 ## Cómo está hecho
 
-C# y Windows Forms, sin dependencias. El dragón es un modelo 3D de cubos dibujado por un motor propio en `Render.cs`; sus movimientos están en `Dragon.cs`. Los dibujos y sonidos de este repositorio se generaron por código.
+C# y Windows Forms, sin dependencias. El dragón es un modelo 3D de cubos dibujado por un motor propio en `Render.cs`; sus movimientos están en `Dragon.cs`. Los dibujos y sonidos de este repositorio se generaron por código, menos `vomito.wav`, que es un recorte de [human_vomit_puke_barf.wav](https://freesound.org/people/Vaporpup/sounds/587160/), de Vaporpup (CC0).
 
 ## Licencia
 

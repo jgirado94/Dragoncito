@@ -35,7 +35,7 @@ namespace Dragoncito
             EatCues = { new Cue(.80f, "comer1"), new Cue(1.24f, "comer2"), new Cue(1.70f, "comer3"), new Cue(2.01f, "comer1"), new Cue(2.44f, "comer2"), new Cue(2.76f, "eructo") },    // la boca se cierra cada 0,4 s
             DieCues = { new Cue(1.09f, "muerte") },    // el segundo rugido (3,61 s) coincide con la explosión (4,7 s)
             EggCues = { new Cue(3.98f, "huevo1"), new Cue(6.46f, "huevo2"), new Cue(8.58f, "huevo3") },    // una por grieta
-            DizzyCues = { new Cue(3.0f, "eructo") },    // no puede más
+            DizzyCues = { new Cue(2.95f, "vomito") },    // no puede más
             HatchCues = { new Cue(0, "romper"), new Cue(1.3f, "nacer") };
         void PlayCues()
         {

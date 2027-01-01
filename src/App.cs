@@ -16,7 +16,7 @@ using Microsoft.Win32;
 
 [assembly: System.Reflection.AssemblyTitle("Dragoncito")]
 [assembly: System.Reflection.AssemblyProduct("Dragoncito")]
-[assembly: System.Reflection.AssemblyVersion("2.8.0.0")]
+[assembly: System.Reflection.AssemblyVersion("2.8.1.0")]
 
 namespace Dragoncito
 {
