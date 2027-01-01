@@ -22,9 +22,12 @@ El programa no está firmado, así que es normal que Windows muestre un aviso al
 - **Lánzalo:** si lo sueltas con impulso, da una voltereta y sale volando.
 - **Te avisa** cuando el procesador, la memoria, el disco, las temperaturas o la memoria gráfica (VRAM) pasan del límite que elijas.
 - **Te saluda y charla contigo:** da los buenos días, tardes o noches y de vez en cuando pregunta cómo vas. Haz clic en él para responder, o apágalo en el menú.
+- **Panel de iconos:** haz clic derecho en el dragón y se abre un panel pequeño a su lado. Señala una casilla para ver qué hace; los avisos y el tamaño también cambian con la rueda del ratón.
 - **No molesta:** se aparta o se esconde cuando hay un juego o algo a pantalla completa.
 - **Ocho colores y cuatro tamaños**, y sonidos que se pueden apagar.
-- Guarda un secreto en el menú de comida. Prueba a abrirlo con **Mayús** pulsada.
+- Guarda un secreto en la comida. Prueba a entrar en ella con **Mayús** pulsada.
+
+![Panel de opciones](docs/panel.png)
 
 ## Pon tus propios sonidos
 
@@ -71,6 +74,7 @@ Puedes comprobarlo todo en `src`:
 | `nvidia-smi.exe`, si existe | Temperatura y VRAM de tarjetas NVIDIA | `Monitor.cs` |
 | Ventana activa y ruta de su programa; lista de juegos que guarda Windows (solo lectura) | Saber si estás jugando y apartarse | `Juegos.cs` |
 | `%APPDATA%\DragoncitoBloques\ajustes.ini` | Guardar tus ajustes | `App.cs` |
+| Posición del ratón; botones del ratón y tecla Mayús solo con el panel abierto | Mirar hacia el ratón, cerrar el panel si pulsas fuera y enseñar el secreto | `App.cs`, `Panel.cs`, `Opciones.cs` |
 | Arranque con Windows | Solo si marcas «Abrir al iniciar Windows» | `App.cs` |
 
 El código no se conecta a Internet, no recoge datos y no pide permisos de administrador.

@@ -16,7 +16,7 @@ using Microsoft.Win32;
 
 [assembly: System.Reflection.AssemblyTitle("Dragoncito")]
 [assembly: System.Reflection.AssemblyProduct("Dragoncito")]
-[assembly: System.Reflection.AssemblyVersion("2.8.1.0")]
+[assembly: System.Reflection.AssemblyVersion("2.10.0.0")]
 
 namespace Dragoncito
 {
@@ -119,20 +119,20 @@ namespace Dragoncito
         public void Stop() { if (cur != null) try { cur.Stop(); } catch { } cur = null; }
     }
 
-    class Pet : Layer
+    partial class Pet : Layer
     {
         readonly Config cfg = new Config(); readonly Sampler sam = new Sampler(); readonly Games games = new Games(); readonly Sounds snd = new Sounds(); readonly List<Rule> rules = Rule.Defaults();
         readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer(); readonly Stopwatch clock = Stopwatch.StartNew(); readonly NotifyIcon tray = new NotifyIcon(); readonly Layer sign = new Layer(true), bait = new Layer(true);
         Dragon d; Renderer r; double last, lastDraw, lastSec, muteUntil = -1, signUntil = -1; int[] signPx; int signW, signH; string signKey = "";
-        bool down, dragging; Point downAt, off; bool hidden; ContextMenuStrip menu; IntPtr iconH; readonly double quitAt; Question asked, lastAsked; double nextAsk = 120; int greeted = -1; readonly Random rnd = new Random(); ContextMenuStrip replies;
+        bool down, dragging; Point downAt, off; bool hidden; IntPtr iconH; readonly double quitAt; Question asked, lastAsked; double nextAsk = 120; int greeted = -1; readonly Random rnd = new Random();
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "DragoncitoBloques";
 
         public Pet(double quit)
             : base(false)
         {
             quitAt = quit; sam.Port = cfg.Get("puerto", 8085); foreach (Rule q in rules) q.Limit = cfg.Get(q.Key, (int)q.Limit);
-            BuildDragon(); menu = new ContextMenuStrip(); menu.Opening += delegate { BuildMenu(); }; BuildMenu();
-            tray.ContextMenuStrip = menu; tray.Text = "Dragoncito"; MakeIcon(); tray.Visible = true; tray.DoubleClick += delegate { ShowStatus(); };
+            BuildDragon(); MakePanel();
+            tray.MouseUp += delegate(object o, MouseEventArgs e) { if (e.Button == MouseButtons.Right) OpenPanelAtMouse(); }; tray.Text = "Dragoncito"; MakeIcon(); tray.Visible = true; tray.DoubleClick += delegate { ShowStatus(); };
             SystemEvents.DisplaySettingsChanged += Displays;
             timer.Interval = 15; timer.Tick += delegate { Tick(); };
         }
@@ -162,33 +162,7 @@ namespace Dragoncito
             }
         }
 
-        // ---- Menú ----
-        ToolStripMenuItem Item(string t, Action a) { ToolStripMenuItem m = new ToolStripMenuItem(t); if (a != null) m.Click += delegate { a(); }; return m; }
-        ToolStripMenuItem Check(string t, bool on, Action a) { ToolStripMenuItem m = Item(t, a); m.Checked = on; return m; }
-        void BuildMenu()
-        {
-            menu.Items.Clear(); double now = clock.Elapsed.TotalSeconds; ToolStripItemCollection I = menu.Items;
-            ToolStripMenuItem fd = Item("Dar de comer", null); fd.DropDownItems.Add(Item("Sorpresa", delegate { d.Feed(); }));
-            // El cubo rúnico sólo se ve abriendo el menú con Mayús pulsada
-            for (int i = 0; i < Food.All.Length; i++) { int k = i; if (k < Food.Normal || (ModifierKeys & Keys.Shift) != 0) fd.DropDownItems.Add(Item(Food.All[i].Name, delegate { d.Feed(k); })); } fd.Enabled = !d.Reborn; I.Add(fd); I.Add(Item("Acariciar", delegate { d.Pet(); })); I.Add(Item("Escupir fuego", delegate { d.Breathe(); }));
-            ToolStripMenuItem tk = Item("Truco en el aire", null); tk.DropDownItems.Add(Item("Sorpresa", delegate { d.DoTrick(-1); })); for (int i = 0; i < Dragon.Tricks; i++) { int k = i; tk.DropDownItems.Add(Item(Dragon.TrickName[i], delegate { d.DoTrick(k); })); } tk.Enabled = !d.Reborn; I.Add(tk);
-            I.Add(Check("Dormir", d.WantSleep, delegate { d.Sleep(!d.WantSleep); }));
-            if (d.Areas.Count > 1) I.Add(Item("Volar a la otra pantalla", delegate { int f = d.Free(true); if (f < 0) { Say("Modo juego", "La otra pantalla está ocupada", false, 4); return; } d.WantSleep = false; d.FlyTo(f); }));
-            I.Add(Check("Quedarse quieto", d.Quiet, delegate { d.Quiet = !d.Quiet; cfg.Set("quieto", d.Quiet ? 1 : 0); }));
-            if (d.Areas.Count > 1) I.Add(Check("Dejar libre la pantalla principal", cfg.Get("libre", 0) == 1, delegate { cfg.Set("libre", 1 - cfg.Get("libre", 0)); }));
-            I.Add(Item("Charlar un rato", Ask)); I.Add(new ToolStripSeparator()); I.Add(Item("Ver estado del PC", ShowStatus));
-            ToolStripMenuItem u = Item("Avisarme cuando...", null);
-            string[] names = { "Procesador", "Memoria", "Disco", "Temperatura del procesador", "Temperatura de la gráfica", "Memoria gráfica (VRAM)" };
-            for (int i = 0; i < rules.Count; i++) { Rule q = rules[i]; ToolStripMenuItem s = Item(names[i] + ": " + q.Limit + " " + q.Unit, null); foreach (int o in q.Options) { int v = o; s.DropDownItems.Add(Check(v + " " + q.Unit, (int)q.Limit == v, delegate { q.Limit = v; cfg.Set(q.Key, v); })); } u.DropDownItems.Add(s); }
-            I.Add(u); bool muted = now < muteUntil; I.Add(Check("Silenciar avisos una hora", muted, delegate { muteUntil = muted ? -1 : clock.Elapsed.TotalSeconds + 3600; if (!muted) d.Calm(); }));
-            I.Add(Item("Probar un aviso", delegate { Alert(rules[0], 97, true); }));
-            I.Add(new ToolStripSeparator());
-            ToolStripMenuItem c = Item("Color", null); for (int i = 0; i < Theme.All.Length; i++) { int k = i; c.DropDownItems.Add(Check(Theme.All[i].Name, d.Theme == Theme.All[i], delegate { d.Theme = Theme.All[k]; cfg.Set("color", k); MakeIcon(); })); } I.Add(c);
-            ToolStripMenuItem z = Item("Tamaño", null); string[] zs = { "Pequeño", "Mediano", "Grande", "Gigante" }; for (int i = 0; i < 4; i++) { int k = i; z.DropDownItems.Add(Check(zs[i], cfg.Get("tam", 1) == i, delegate { cfg.Set("tam", k); BuildDragon(); })); } I.Add(z);
-            I.Add(Check("Saludar y preguntar", cfg.Get("charla", 1) == 1, delegate { cfg.Set("charla", 1 - cfg.Get("charla", 1)); })); I.Add(Check("Sonidos", cfg.Get("sonido", 1) == 1, delegate { int v = 1 - cfg.Get("sonido", 1); cfg.Set("sonido", v); if (v == 0) snd.Stop(); }));
-            I.Add(Check("Abrir al iniciar Windows", AutoStart(), delegate { SetAuto(!AutoStart()); }));
-            I.Add(new ToolStripSeparator()); I.Add(Item("Salir", delegate { Close(); }));
-        }
+        // ---- Inicio con Windows (las opciones están en Opciones.cs) ----
         static bool AutoStart() { try { using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RunKey)) return k != null && k.GetValue(RunName) != null; } catch { return false; } }
         static void SetAuto(bool on) { try { using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RunKey)) { if (on) k.SetValue(RunName, "\"" + Application.ExecutablePath + "\""); else k.DeleteValue(RunName, false); } } catch { } }
 
@@ -224,14 +198,12 @@ namespace Dragoncito
         }
         void Answer()
         {
-            Question q = asked; signUntil = clock.Elapsed.TotalSeconds + 20; if (replies != null) replies.Dispose(); replies = new ContextMenuStrip();
-            for (int i = 0; i < q.Answers.Length; i++) { string r = q.Replies[i]; replies.Items.Add(Item(q.Answers[i], delegate { d.Pet(); Say("Dragoncito", r, false, 7); })); }
-            replies.Show(Cursor.Position);
+            Question q = asked; signUntil = clock.Elapsed.TotalSeconds + 20; if (panel.Open) panel.CloseIt(); OpenPanel(); panel.Ask(q.Answers, delegate(int i) { panel.CloseIt(); d.Pet(); Say("Dragoncito", q.Replies[i], false, 7); });
         }
         // Saluda al cambiar de mañana a tarde o noche y pregunta de vez en cuando, sin molestar
         void Talk(double now, bool gaming)
         {
-            if (gaming || cfg.Get("charla", 1) != 1 || hidden || now < muteUntil || sign.Visible || dragging || menu.Visible || d.Reborn || d.WantSleep) return;
+            if (gaming || cfg.Get("charla", 1) != 1 || hidden || now < muteUntil || sign.Visible || dragging || panel.Open || d.Reborn || d.WantSleep) return;
             int h = DateTime.Now.Hour; if (Chat.Period(h) != greeted) { Greet(); return; }
             if (now > nextAsk) Ask();
         }
@@ -241,6 +213,7 @@ namespace Dragoncito
         {
             double now = clock.Elapsed.TotalSeconds; if (quitAt > 0 && now > quitAt) { Close(); return; }
             bool fast = dragging || !d.OnGround || d.State == St.Land || d.State == St.Walk || d.State == St.Fire || d.State == St.Happy || d.State == St.Shake || d.State == St.Alert || d.State == St.Eat || d.Reborn || d.FoodOut || d.Sick;
+            panel.Poll();
             if (now - lastDraw < (fast ? .012 : d.State == St.Sleep && d.T > 2 ? .06 : .028)) return;
             float dt = (float)(now - last); last = now; lastDraw = now;
             Point m = Cursor.Position; d.LookX = m.X; d.LookY = m.Y; float mx = m.X - d.X, my = m.Y - d.Y; d.HasLook = mx * mx + my * my < 150f * 150f * r.Scale * r.Scale / 9;
@@ -263,17 +236,18 @@ namespace Dragoncito
             if (hit != null && now > muteUntil) Alert(hit, hit.Get(q), false);
             string t = "Dragoncito · CPU " + V(q.Cpu, "%") + (q.CpuTemp > 0 ? " " + V(q.CpuTemp, "°C") : ""); if (t.Length < 64) tray.Text = t;
             // Con un juego se queda en otra pantalla, o se esconde si no hay ninguna libre
-            HashSet<int> busy = games.Scan(); Talk(now, busy.Count > 0); if (d.Areas.Count > 1 && cfg.Get("libre", 0) == 1) busy.Add(Array.FindIndex(Screen.AllScreens, c => c.Primary));
+            HashSet<int> busy = games.Scan(); if (panel.Open && busy.Contains(Array.FindIndex(Screen.AllScreens, c => c.Bounds.Contains(panel.Location)))) panel.CloseIt();    // no estorba en la partida
+            Talk(now, busy.Count > 0); if (d.Areas.Count > 1 && cfg.Get("libre", 0) == 1) busy.Add(Array.FindIndex(Screen.AllScreens, c => c.Primary));
             d.Busy = busy; if (!dragging) d.Avoid(); bool want = !dragging && d.Free(false) < 0;
-            if (want != hidden) { hidden = want; Visible = !want; if (want) { sign.Hide(); bait.Hide(); snd.Stop(); } }
-            if (!hidden) { Win.SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x13); if (sign.Visible) Win.SetWindowPos(sign.Handle, new IntPtr(-1), 0, 0, 0, 0, 0x13); }
+            if (want != hidden) { hidden = want; Visible = !want; if (want) { panel.CloseIt(); sign.Hide(); bait.Hide(); snd.Stop(); } }
+            if (!hidden) { Win.SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x13); if (panel.Open) Win.SetWindowPos(panel.Handle, new IntPtr(-1), 0, 0, 0, 0, 0x13); if (sign.Visible) Win.SetWindowPos(sign.Handle, new IntPtr(-1), 0, 0, 0, 0, 0x13); }
         }
         // ---- Ratón ----
         protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { down = true; downAt = Cursor.Position; off = new Point(downAt.X - (int)d.X, downAt.Y - (int)d.Y); Capture = true; } }
         protected override void OnMouseMove(MouseEventArgs e) { if (down && !dragging && !d.Reborn) { Point p = Cursor.Position; if (Math.Abs(p.X - downAt.X) + Math.Abs(p.Y - downAt.Y) > 7) { dragging = true; d.Grab(); } } }
         protected override void OnMouseUp(MouseEventArgs e)
         {
-            if (e.Button == MouseButtons.Right) { menu.Show(Cursor.Position); return; }
+            if (e.Button == MouseButtons.Right) { if (!dragging) OpenPanel(); return; }
             if (!down) return; down = false; Capture = false; if (dragging) { dragging = false; d.Drop(); } else if (asked != null) Answer(); else d.Pet();
         }
         protected override void OnMouseCaptureChanged(EventArgs e) { base.OnMouseCaptureChanged(e); if (dragging && MouseButtons == MouseButtons.None) { down = dragging = false; d.Drop(); } }
